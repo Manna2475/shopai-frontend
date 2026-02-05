@@ -8,7 +8,7 @@ function App() {
   const [error, setError] = useState('');
 
   // 🔴 IMPORTANT: REPLACE THIS URL WITH YOUR RENDER URL
-  const API_URL = "https://shopai-backend-lsgy.onrender.com"; 
+  const API_URL = "https://shopai-backend-lsgy.onrender.com/recommend"; 
 
   const getRecommendations = async () => {
     setLoading(true);
