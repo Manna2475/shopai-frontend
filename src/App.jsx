@@ -1,69 +1,150 @@
-import { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './App.css';
 
+const PLACEHOLDER_IMAGE = "https://placehold.co/400x400/f1f5f9/64748b?text=No+Image";
+
 function App() {
-  const [userId, setUserId] = useState('AG3D6O4STAQKAY2UVGEUV46KN35Q');
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [recos, setRecos] = useState([]);
+  const [search, setSearch] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  
+  // Theme State: Defaults to dark, but checks localStorage
+  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
 
-  // 🔴 IMPORTANT: REPLACE THIS URL WITH YOUR RENDER URL
-  const API_URL = "https://shopai-backend-lsgy.onrender.com/recommend"; 
+  // Apply theme to document body whenever it changes
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+  }, [theme]);
 
-  const getRecommendations = async () => {
-    setLoading(true);
-    setError('');
-    setProducts([]);
-
-    try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId }),
-      });
-
-      const data = await response.json();
-      
-      if (data.error) throw new Error(data.error);
-      setProducts(data);
-      
-    } catch (err) {
-      setError("Failed to fetch data. Is the backend running?");
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'light' ? 'dark' : 'light');
   };
 
-  return (
-    <div style={{ padding: "20px", fontFamily: "Arial" }}>
-      <h1>🛍️ ShopAI Recommender</h1>
-      
-      <div style={{ marginBottom: "20px" }}>
-        <input 
-          type="text" 
-          value={userId} 
-          onChange={(e) => setUserId(e.target.value)}
-          placeholder="Enter User ID"
-          style={{ padding: "10px", width: "300px", marginRight: "10px" }}
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (!search.trim()) return;
+
+    setIsLoading(true);
+    setHasSearched(true); // Marks that user has initiated a search
+
+    fetch("http://127.0.0.1:5000/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: search })
+    })
+    .then(res => res.json())
+    .then(data => {
+      setProducts(data.results);
+      setRecos(data.recommendations);
+      setIsLoading(false);
+    })
+    .catch(err => {
+      console.error("Error:", err);
+      setIsLoading(false);
+    });
+  };
+
+  const addToCart = (productName) => {
+    alert(`Added "${productName}" to cart!`);
+  };
+
+  // --- Components ---
+
+  const ProductCard = ({ item }) => (
+    <div className="product-card">
+      {/* ADDED: Anchor tag to make image clickable */}
+      <a 
+        href={item.product_link} 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        className="image-container"
+        title="View on Amazon"
+      >
+        <img 
+          src={item.img_link} 
+          onError={(e) => e.target.src = PLACEHOLDER_IMAGE}
+          alt={item.product_name} 
+          loading="lazy"
         />
-        <button onClick={getRecommendations} style={{ padding: "10px 20px", cursor: "pointer" }}>
-          {loading ? "Thinking..." : "Get Suggestions"}
+      </a>
+      <div className="card-content">
+        <h4 className="product-title" title={item.product_name}>{item.product_name}</h4>
+        <div className="rating-badge">
+          ⭐ {item.rating} <span style={{marginLeft:'5px', color:'var(--text-secondary)'}}>({item.rating_count || 100})</span>
+        </div>
+        <div className="card-footer">
+          <span className="price">
+            {Number(item.discounted_price).toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}
+          </span>
+          <button 
+            className="btn-add-cart"
+            onClick={() => addToCart(item.product_name)}
+          >
+            Add +
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="app">
+      {/* Navbar */}
+      <nav className="navbar">
+        <div className="navbar-title">SHOP AI</div>
+        
+        <form className="search-container" onSubmit={handleSearch}>
+          <input 
+            value={search} 
+            onChange={(e) => setSearch(e.target.value)} 
+            placeholder="Search products (e.g. 'Cable', 'Samsung')..." 
+          />
+          <button type="submit" className="btn-primary" disabled={isLoading}>
+            {isLoading ? "..." : "Search"}
+          </button>
+        </form>
+
+        <button className="btn-icon theme-toggle" onClick={toggleTheme} title="Toggle Theme">
+          {theme === 'dark' ? '☀️' : '🌙'}
         </button>
-      </div>
+      </nav>
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "20px" }}>
-        {products.map((item, index) => (
-          <div key={index} style={{ border: "1px solid #ddd", padding: "10px", borderRadius: "8px" }}>
-            <img src={item.image} alt={item.product_name} style={{ width: "100%", height: "150px", objectFit: "contain" }} />
-            <h3>{item.product_name.substring(0, 30)}...</h3>
-            <p><strong>Price:</strong> ₹{item.price}</p>
-            <p>⭐ {item.rating} / 5</p>
+      {/* Main Content */}
+      <main className="main-container">
+        {!hasSearched ? (
+          // HERO SECTION (Shown before any search)
+          <div className="hero-section">
+            <h1 className="hero-title">Discover Your Next Favorite Product</h1>
+            <p className="hero-subtitle">
+              Powered by AI. Search for anything to get started with our smart recommendation engine.
+            </p>
           </div>
-        ))}
-      </div>
+        ) : (
+          // RESULTS SECTION (Shown after search)
+          <>
+            {recos.length > 0 && (
+              <section>
+                <h3 className="section-title">✨ Recommended for You</h3>
+                <div className="product-grid">
+                  {recos.map(item => <ProductCard key={item.product_id} item={item} />)}
+                </div>
+              </section>
+            )}
+
+            <section style={{marginTop: '3rem'}}>
+              <h3 className="section-title">
+                {products.length > 0 ? "📦 Search Results" : "No Results Found"}
+              </h3>
+              <div className="product-grid">
+                {products.map(item => <ProductCard key={item.product_id} item={item} />)}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
     </div>
   );
 }
