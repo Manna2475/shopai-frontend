@@ -10,10 +10,9 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   
-  // Theme State: Defaults to dark, but checks localStorage
+  // Theme State
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
 
-  // Apply theme to document body whenever it changes
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('theme', theme);
@@ -28,14 +27,21 @@ function App() {
     if (!search.trim()) return;
 
     setIsLoading(true);
-    setHasSearched(true); // Marks that user has initiated a search
+    setHasSearched(true);
 
-    fetch("https://shopai-backend-lsgy.onrender.com/products", {
+    // ✅ FIX: Changed URL from '/products' to '/search'
+    fetch("https://shopai-backend-lsgy.onrender.com/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: search })
     })
-    .then(res => res.json())
+    .then(res => {
+      // ✅ Safety Check: Handle non-200 responses (like 404 or 500)
+      if (!res.ok) {
+        throw new Error(`Server Error: ${res.status}`);
+      }
+      return res.json();
+    })
     .then(data => {
       setProducts(data.results);
       setRecos(data.recommendations);
@@ -44,6 +50,7 @@ function App() {
     .catch(err => {
       console.error("Error:", err);
       setIsLoading(false);
+      alert("Search failed. Please try again.");
     });
   };
 
@@ -55,7 +62,6 @@ function App() {
 
   const ProductCard = ({ item }) => (
     <div className="product-card">
-      {/* ADDED: Anchor tag to make image clickable */}
       <a 
         href={item.product_link} 
         target="_blank" 
@@ -115,7 +121,7 @@ function App() {
       {/* Main Content */}
       <main className="main-container">
         {!hasSearched ? (
-          // HERO SECTION (Shown before any search)
+          // HERO SECTION
           <div className="hero-section">
             <h1 className="hero-title">Discover Your Next Favorite Product</h1>
             <p className="hero-subtitle">
@@ -123,7 +129,7 @@ function App() {
             </p>
           </div>
         ) : (
-          // RESULTS SECTION (Shown after search)
+          // RESULTS SECTION
           <>
             {recos.length > 0 && (
               <section>
