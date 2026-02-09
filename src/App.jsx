@@ -30,7 +30,7 @@ function App() {
     setIsLoading(true);
     setHasSearched(true); // Marks that user has initiated a search
 
-    fetch("https://shopai-backend-lsgy.onrender.com", {
+    fetch("https://shopai-backend-lsgy.onrender.com/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: search })
