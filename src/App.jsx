@@ -33,15 +33,26 @@ const SkeletonCard = () => (
   </div>
 );
 
-// --- Main Shop Page (search + recommendations) ---
+import FiltersSidebar from './components/FiltersSidebar';
+import Pagination from './components/Pagination';
+
+// --- Main ShopPage ---
 function ShopPage() {
   const [products, setProducts] = useState([]);
   const [recos, setRecos] = useState([]);
   const [search, setSearch] = useState('');
+  const [lastQuery, setLastQuery] = useState('');
+  
+  // New Filter & Pagination State
+  const [filters, setFilters] = useState({});
+  const [sortBy, setSortBy] = useState('relevance');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFallback, setIsFallback] = useState(false);
-  const [lastQuery, setLastQuery] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
   const { addSearchHistory } = usePersonalization();
 
@@ -50,22 +61,22 @@ function ShopPage() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
+  // Handle URL state (e.g. redirected from History page)
+  useEffect(() => {
+    // If we wanted to parse window.history.state for search prefill, we could do it here
+    // but the original logic didn't break.
+  }, []);
+
   const toggleTheme = () => setTheme(prev => prev === 'light' ? 'dark' : 'light');
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const trimmed = search.trim();
-    if (!trimmed) return;
-
-    // Start loading but do NOT set hasSearched yet — this prevents the
-    // "No Results Found" flash that appeared before the backend responded.
+  const executeSearch = (q, f, s, p) => {
     setIsLoading(true);
-    setLastQuery(trimmed);
-
+    setErrorMsg('');
+    
     fetch(`${BACKEND_URL}/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: trimmed }),
+      body: JSON.stringify({ query: q, filters: f, sort_by: s, page: p, limit: 20 }),
     })
       .then(res => {
         if (!res.ok) throw new Error(`Server Error: ${res.status}`);
@@ -73,19 +84,49 @@ function ShopPage() {
       })
       .then(data => {
         setProducts(data.results || []);
-        addSearchHistory(trimmed, data.results?.length || 0);
+        if (q && data.results?.length > 0 && p === 1) {
+          addSearchHistory(q, data.results.length);
+        }
         setRecos(data.recommendations || []);
         setIsFallback(data.is_fallback || false);
-        // Switch to results view ONLY after data is ready — never during loading
+        setTotalCount(data.total_count || 0);
         setHasSearched(true);
         setIsLoading(false);
       })
       .catch(err => {
         console.error('Error:', err);
         setIsLoading(false);
-        alert('Search failed. Please try again.');
+        setErrorMsg('Network failure. Please try again.');
       });
   };
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const trimmed = search.trim();
+    if (!trimmed) return;
+    setLastQuery(trimmed);
+    setPage(1);
+    executeSearch(trimmed, filters, sortBy, 1);
+  };
+
+  const handleFilterChange = (newFilters) => {
+    setFilters(newFilters);
+    setPage(1);
+    executeSearch(lastQuery, newFilters, sortBy, 1);
+  };
+
+  const handleSortChange = (newSort) => {
+    setSortBy(newSort);
+    setPage(1);
+    executeSearch(lastQuery, filters, newSort, 1);
+  };
+
+  const handlePageChange = (newPage) => {
+    setPage(newPage);
+    executeSearch(lastQuery, filters, sortBy, newPage);
+  };
+
+  const isFiltersActive = Object.values(filters).some(v => v !== '');
 
   return (
     <div className="app">
@@ -98,62 +139,104 @@ function ShopPage() {
         onToggleTheme={toggleTheme}
       />
 
-      <main className="main-container">
-        {/* Skeleton shown while fetch is in-flight */}
-        {isLoading && (
-          <section>
-            <h3 className="section-title">🔍 Searching...</h3>
-            <div className="product-grid">
-              {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
-            </div>
-          </section>
-        )}
+      {errorMsg && (
+        <div style={{ backgroundColor: '#ef4444', color: 'white', padding: '1rem', textAlign: 'center', position: 'sticky', top: 0, zIndex: 100 }}>
+          {errorMsg}
+        </div>
+      )}
 
-        {/* Hero shown before any search — stays until backend responds */}
-        {!hasSearched && !isLoading && (
-          <div className="hero-section">
-            <h1 className="hero-title">Discover Your Next Favorite Product</h1>
-            <p className="hero-subtitle">
-              Powered by AI. Search for anything to get started with our smart recommendation engine.
-            </p>
-          </div>
-        )}
+      <main className="main-container" style={{ display: 'flex', gap: '2rem', padding: '2rem', minHeight: '100vh', backgroundColor: 'var(--bg-body)' }}>
+        
+        {/* Sidebar Filters */}
+        <aside style={{ flex: '0 0 250px' }}>
+          <FiltersSidebar 
+            filters={filters} 
+            onFilterChange={handleFilterChange} 
+            sortBy={sortBy} 
+            onSortChange={handleSortChange} 
+          />
+        </aside>
 
-        {/* Results — only rendered AFTER fetch completes, never during loading */}
-        {hasSearched && !isLoading && (
-          <>
-            {/* Fallback notice when no exact match was found */}
-            {isFallback && (
-              <div className="fallback-notice" role="status">
-                🔍 No exact match found for <strong>"{lastQuery}"</strong>. Showing recommended alternatives.
+        {/* Main Content Area */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {/* Skeleton shown while fetch is in-flight */}
+          {isLoading && (
+            <section>
+              <h3 className="section-title">🔍 Loading...</h3>
+              <div className="product-grid">
+                {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
               </div>
-            )}
+            </section>
+          )}
 
-            {recos.length > 0 && (
-              <section>
-                <h3 className="section-title">✨ Recommended for You</h3>
-                <div className="product-grid">
-                  {recos.map(item => <ProductCard key={item.product_id} item={item} />)}
-                </div>
-              </section>
-            )}
+          {/* Hero shown before any search or filter */}
+          {!hasSearched && !isLoading && !isFiltersActive && (
+            <div className="hero-section">
+              <h1 className="hero-title">Discover Your Next Favorite Product</h1>
+              <p className="hero-subtitle">
+                Powered by AI. Search for anything to get started with our smart recommendation engine.
+              </p>
+            </div>
+          )}
 
-            <section style={{ marginTop: '3rem' }}>
-              {products.length > 0 ? (
-                <>
-                  <h3 className="section-title">📦 Search Results</h3>
-                  <div className="product-grid">
-                    {products.map(item => <ProductCard key={item.product_id} item={item} />)}
-                  </div>
-                </>
-              ) : (
-                <div className="no-results">
-                  <p>😕 No products found. Please try a different search term.</p>
+          {/* Results — only rendered AFTER fetch completes */}
+          {hasSearched && !isLoading && (
+            <>
+              {isFallback && (
+                <div className="fallback-notice" role="status">
+                  🔍 No exact match found for <strong>"{lastQuery}"</strong>. Showing recommended alternatives.
                 </div>
               )}
-            </section>
-          </>
-        )}
+
+              {recos.length > 0 && page === 1 && (
+                <section style={{ marginBottom: '4rem' }}>
+                  <h3 className="section-title">✨ Recommended for You</h3>
+                  <div className="product-grid">
+                    {recos.map(item => <ProductCard key={item.product_id} item={item} />)}
+                  </div>
+                </section>
+              )}
+
+              <section>
+                {products.length > 0 ? (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                      <h3 className="section-title" style={{ margin: 0 }}>
+                        {lastQuery ? `📦 Search Results for "${lastQuery}"` : '📦 Browse Products'}
+                      </h3>
+                      <span style={{ color: 'var(--text-secondary)' }}>{totalCount} total</span>
+                    </div>
+                    
+                    <div className="product-grid">
+                      {products.map(item => <ProductCard key={item.product_id} item={item} />)}
+                    </div>
+                    
+                    <Pagination 
+                      currentPage={page} 
+                      totalCount={totalCount} 
+                      limit={20} 
+                      onPageChange={handlePageChange} 
+                    />
+                  </>
+                ) : (
+                  <div className="no-results" style={{ textAlign: 'center', padding: '4rem 2rem', backgroundColor: 'var(--bg-card)', borderRadius: '16px' }}>
+                    <p style={{ fontSize: '1.2rem', color: 'var(--text-secondary)' }}>
+                      {isFiltersActive 
+                        ? '😕 No products match the selected filters.' 
+                        : '😕 No products found. Please try a different search term.'}
+                    </p>
+                    <button 
+                      onClick={() => handleFilterChange({})}
+                      style={{ marginTop: '1rem', padding: '0.5rem 1.5rem', borderRadius: '8px', border: 'none', backgroundColor: 'var(--accent-color)', color: 'white', cursor: 'pointer' }}
+                    >
+                      Clear Filters
+                    </button>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
