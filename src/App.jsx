@@ -53,6 +53,18 @@ const ProductCard = ({ item }) => (
   </div>
 );
 
+// --- Skeleton Card for loading state ---
+const SkeletonCard = () => (
+  <div className="product-card skeleton-card">
+    <div className="skeleton skeleton-image" />
+    <div className="card-content">
+      <div className="skeleton skeleton-title" />
+      <div className="skeleton skeleton-line" />
+      <div className="skeleton skeleton-line short" />
+    </div>
+  </div>
+);
+
 // --- Main Shop Page (search + recommendations) ---
 function ShopPage() {
   const [products, setProducts] = useState([]);
@@ -60,6 +72,8 @@ function ShopPage() {
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [isFallback, setIsFallback] = useState(false);
+  const [lastQuery, setLastQuery] = useState('');
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
 
   useEffect(() => {
@@ -71,23 +85,29 @@ function ShopPage() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (!search.trim()) return;
+    const trimmed = search.trim();
+    if (!trimmed) return;
 
+    // Start loading but do NOT set hasSearched yet — this prevents the
+    // "No Results Found" flash that appeared before the backend responded.
     setIsLoading(true);
-    setHasSearched(true);
+    setLastQuery(trimmed);
 
     fetch(`${BACKEND_URL}/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: search }),
+      body: JSON.stringify({ query: trimmed }),
     })
       .then(res => {
         if (!res.ok) throw new Error(`Server Error: ${res.status}`);
         return res.json();
       })
       .then(data => {
-        setProducts(data.results);
-        setRecos(data.recommendations);
+        setProducts(data.results || []);
+        setRecos(data.recommendations || []);
+        setIsFallback(data.is_fallback || false);
+        // Switch to results view ONLY after data is ready — never during loading
+        setHasSearched(true);
         setIsLoading(false);
       })
       .catch(err => {
@@ -109,15 +129,36 @@ function ShopPage() {
       />
 
       <main className="main-container">
-        {!hasSearched ? (
+        {/* Skeleton shown while fetch is in-flight */}
+        {isLoading && (
+          <section>
+            <h3 className="section-title">🔍 Searching...</h3>
+            <div className="product-grid">
+              {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Hero shown before any search — stays until backend responds */}
+        {!hasSearched && !isLoading && (
           <div className="hero-section">
             <h1 className="hero-title">Discover Your Next Favorite Product</h1>
             <p className="hero-subtitle">
               Powered by AI. Search for anything to get started with our smart recommendation engine.
             </p>
           </div>
-        ) : (
+        )}
+
+        {/* Results — only rendered AFTER fetch completes, never during loading */}
+        {hasSearched && !isLoading && (
           <>
+            {/* Fallback notice when no exact match was found */}
+            {isFallback && (
+              <div className="fallback-notice" role="status">
+                🔍 No exact match found for <strong>"{lastQuery}"</strong>. Showing recommended alternatives.
+              </div>
+            )}
+
             {recos.length > 0 && (
               <section>
                 <h3 className="section-title">✨ Recommended for You</h3>
@@ -128,12 +169,18 @@ function ShopPage() {
             )}
 
             <section style={{ marginTop: '3rem' }}>
-              <h3 className="section-title">
-                {products.length > 0 ? '📦 Search Results' : 'No Results Found'}
-              </h3>
-              <div className="product-grid">
-                {products.map(item => <ProductCard key={item.product_id} item={item} />)}
-              </div>
+              {products.length > 0 ? (
+                <>
+                  <h3 className="section-title">📦 Search Results</h3>
+                  <div className="product-grid">
+                    {products.map(item => <ProductCard key={item.product_id} item={item} />)}
+                  </div>
+                </>
+              ) : (
+                <div className="no-results">
+                  <p>😕 No products found. Please try a different search term.</p>
+                </div>
+              )}
             </section>
           </>
         )}
