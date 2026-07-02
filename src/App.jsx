@@ -4,6 +4,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
+import ProductCard from './components/ProductCard';
+import { PersonalizationProvider, usePersonalization } from './context/PersonalizationContext';
 
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
@@ -12,46 +14,12 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 
 import './App.css';
+import WishlistPage from './pages/WishlistPage';
+import HistoryPage from './pages/HistoryPage';
+import RecentlyViewedPage from './pages/RecentlyViewedPage';
+import ProductDetailsPage from './pages/ProductDetailsPage';
 
-const PLACEHOLDER_IMAGE = "https://placehold.co/400x400/f1f5f9/64748b?text=No+Image";
 const BACKEND_URL = "https://shopai-backend-lsgy.onrender.com";
-
-// --- Product Card Component (unchanged logic) ---
-const ProductCard = ({ item }) => (
-  <div className="product-card">
-    <a
-      href={item.product_link}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="image-container"
-      title="View on Amazon"
-    >
-      <img
-        src={item.img_link}
-        onError={(e) => e.target.src = PLACEHOLDER_IMAGE}
-        alt={item.product_name}
-        loading="lazy"
-      />
-    </a>
-    <div className="card-content">
-      <h4 className="product-title" title={item.product_name}>{item.product_name}</h4>
-      <div className="rating-badge">
-        ⭐ {item.rating} <span style={{ marginLeft: '5px', color: 'var(--text-secondary)' }}>({item.rating_count || 100})</span>
-      </div>
-      <div className="card-footer">
-        <span className="price">
-          {Number(item.discounted_price).toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })}
-        </span>
-        <button
-          className="btn-add-cart"
-          onClick={() => alert(`Added "${item.product_name}" to cart!`)}
-        >
-          Add +
-        </button>
-      </div>
-    </div>
-  </div>
-);
 
 // --- Skeleton Card for loading state ---
 const SkeletonCard = () => (
@@ -75,6 +43,7 @@ function ShopPage() {
   const [isFallback, setIsFallback] = useState(false);
   const [lastQuery, setLastQuery] = useState('');
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
+  const { addSearchHistory } = usePersonalization();
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -104,6 +73,7 @@ function ShopPage() {
       })
       .then(data => {
         setProducts(data.results || []);
+        addSearchHistory(trimmed, data.results?.length || 0);
         setRecos(data.recommendations || []);
         setIsFallback(data.is_fallback || false);
         // Switch to results view ONLY after data is ready — never during loading
@@ -199,34 +169,26 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <Routes>
-          {/* Public Auth Routes */}
-          <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
-          <Route path="/signup" element={<AuthLayout><SignupPage /></AuthLayout>} />
-          <Route path="/forgot-password" element={<AuthLayout><ForgotPasswordPage /></AuthLayout>} />
-          <Route path="/reset-password" element={<AuthLayout><ResetPasswordPage /></AuthLayout>} />
+        <PersonalizationProvider>
+          <Routes>
+            {/* Public Auth Routes */}
+            <Route path="/login" element={<AuthLayout><LoginPage /></AuthLayout>} />
+            <Route path="/signup" element={<AuthLayout><SignupPage /></AuthLayout>} />
+            <Route path="/forgot-password" element={<AuthLayout><ForgotPasswordPage /></AuthLayout>} />
+            <Route path="/reset-password" element={<AuthLayout><ResetPasswordPage /></AuthLayout>} />
 
-          {/* Protected Routes */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <ShopPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
+            {/* Protected Routes */}
+            <Route path="/" element={<ProtectedRoute><ShopPage /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+            <Route path="/wishlist" element={<ProtectedRoute><WishlistPage /></ProtectedRoute>} />
+            <Route path="/history" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
+            <Route path="/recent" element={<ProtectedRoute><RecentlyViewedPage /></ProtectedRoute>} />
+            <Route path="/product/:id" element={<ProtectedRoute><ProductDetailsPage /></ProtectedRoute>} />
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </PersonalizationProvider>
       </AuthProvider>
     </Router>
   );
