@@ -61,6 +61,7 @@ function ShopPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [isFallback, setIsFallback] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [suggestions, setSuggestions] = useState([]);  // Phase 7: Did-you-mean
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
   const { addSearchHistory } = usePersonalization();
 
@@ -98,6 +99,7 @@ function ShopPage() {
         setRecos(data.recommendations || []);
         setIsFallback(data.is_fallback || false);
         setTotalCount(data.total_count || 0);
+        setSuggestions(data.suggestions || []);  // Phase 7
         setHasSearched(true);
         setIsLoading(false);
       })
@@ -233,6 +235,39 @@ function ShopPage() {
                         ? '😕 No products match the selected filters.' 
                         : '😕 No products found. Please try a different search term.'}
                     </p>
+
+                    {/* Phase 7: Did-you-mean suggestions */}
+                    {suggestions.length > 0 && (
+                      <div style={{ marginTop: '1.5rem' }}>
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '0.75rem' }}>Did you mean…</p>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          {suggestions.map(s => (
+                            <button
+                              key={s}
+                              onClick={() => {
+                                setSearch(s);
+                                setLastQuery(s);
+                                setPage(1);
+                                executeSearch(s, filters, sortBy, 1);
+                              }}
+                              style={{
+                                padding: '0.4rem 1rem',
+                                borderRadius: '99px',
+                                border: '1px solid var(--accent-color)',
+                                backgroundColor: 'transparent',
+                                color: 'var(--accent-color)',
+                                cursor: 'pointer',
+                                fontSize: '0.9rem',
+                                fontWeight: 500,
+                              }}
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <button 
                       onClick={() => handleFilterChange({})}
                       style={{ marginTop: '1rem', padding: '0.5rem 1.5rem', borderRadius: '8px', border: 'none', backgroundColor: 'var(--accent-color)', color: 'white', cursor: 'pointer' }}

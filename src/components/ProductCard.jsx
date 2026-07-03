@@ -40,8 +40,34 @@ const ProductCard = ({ item }) => {
       </a>
       <div className="card-content">
         <h4 className="product-title" title={item.product_name}>{item.product_name}</h4>
-        <div className="rating-badge">
-          ⭐ {item.rating} <span style={{ marginLeft: '5px', color: 'var(--text-secondary)' }}>({item.rating_count || 100})</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="rating-badge">
+            ⭐ {item.rating} <span style={{ marginLeft: '5px', color: 'var(--text-secondary)' }}>({item.rating_count || 100})</span>
+          </div>
+          {item.confidence != null && (
+            <span
+              title="Recommendation confidence"
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                padding: '0.15rem 0.45rem',
+                borderRadius: '99px',
+                backgroundColor: item.confidence >= 70
+                  ? 'rgba(16,185,129,0.15)'
+                  : item.confidence >= 45
+                    ? 'rgba(251,191,36,0.15)'
+                    : 'rgba(148,163,184,0.15)',
+                color: item.confidence >= 70
+                  ? '#10b981'
+                  : item.confidence >= 45
+                    ? '#f59e0b'
+                    : '#94a3b8',
+                letterSpacing: '0.02em',
+              }}
+            >
+              {item.confidence}% match
+            </span>
+          )}
         </div>
         <div className="card-footer">
           <span className="price">
