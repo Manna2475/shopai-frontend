@@ -18,6 +18,14 @@ import WishlistPage from './pages/WishlistPage';
 import HistoryPage from './pages/HistoryPage';
 import RecentlyViewedPage from './pages/RecentlyViewedPage';
 import ProductDetailsPage from './pages/ProductDetailsPage';
+import AdminRoute from './components/AdminRoute';
+import AdminLayout from './pages/admin/AdminLayout';
+import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AdminProductsPage from './pages/admin/AdminProductsPage';
+import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
+import AdminImportPage from './pages/admin/AdminImportPage';
+import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
+import AdminAuditPage from './pages/admin/AdminAuditPage';
 
 const BACKEND_URL = "https://shopai-backend-lsgy.onrender.com";
 
@@ -267,6 +275,23 @@ function App() {
             <Route path="/history" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
             <Route path="/recent" element={<ProtectedRoute><RecentlyViewedPage /></ProtectedRoute>} />
             <Route path="/product/:id" element={<ProtectedRoute><ProductDetailsPage /></ProtectedRoute>} />
+
+            {/* Admin Routes — protected by AdminRoute guard */}
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminLayout />
+                </AdminRoute>
+              }
+            >
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="products" element={<AdminProductsPage />} />
+              <Route path="categories" element={<AdminCategoriesPage />} />
+              <Route path="import" element={<AdminImportPage />} />
+              <Route path="analytics" element={<AdminAnalyticsPage />} />
+              <Route path="audit" element={<AdminAuditPage />} />
+            </Route>
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
